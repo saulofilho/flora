@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DITHER FLORA — procedural pixel specimens</title>
+<style>
+  :root { --bg: #ebe9df; --fg: #17171b; --dot: rgba(23,23,27,.22); --mute: rgba(23,23,27,.55); }
+  body.night { --bg: #121214; --fg: #ebe9df; --dot: rgba(235,233,223,.12); --mute: rgba(235,233,223,.5); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 22px 22px;
+    font: 12px/1.5 "Courier New", Courier, ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase;
+    transition: background-color .2s;
+  }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; padding: 36px 40px 8px; }
+  h1 { margin: 0; font: 900 clamp(44px, 8vw, 104px)/.86 "Helvetica Neue", Arial Black, Arial, sans-serif; letter-spacing: -.04em; text-transform: uppercase; }
+  .lede { max-width: 38ch; margin: 14px 0 0; color: var(--mute); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select {
+    font: inherit; text-transform: uppercase; color: var(--fg); background: transparent;
+    border: 1.5px solid var(--fg); padding: 6px 10px; cursor: pointer; border-radius: 0;
+  }
+  button:hover, button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 8px; padding: 24px 40px 60px; }
+  figure { margin: 0; cursor: pointer; text-align: center; }
+  figure canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; transition: transform .15s; }
+  figure:hover canvas { transform: scale(1.05); }
+  figcaption { color: var(--mute); margin-top: 2px; }
+  dialog { border: 0; padding: 0; background: var(--bg); color: var(--fg); max-width: min(1100px, 94vw); width: 100%;
+    background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 22px 22px; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 36px; align-items: center; }
+  .detail canvas { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; }
+  #zoom { outline: 2px solid var(--fg); }
+  .detail h2 { font: 900 40px/1 "Helvetica Neue", Arial Black, Arial, sans-serif; letter-spacing: -.03em; margin: 0 0 10px; }
+  .detail p { margin: 0 0 12px; max-width: 46ch; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  @media (max-width: 720px) { header, main { padding-left: 16px; padding-right: 16px; } .detail { grid-template-columns: 1fr; padding: 18px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Dither<br>Flora</h1>
+    <p class="lede">Pixel specimens grown from code. Fields, contour bands and ordered dither on a tiny grid. Every reroll is a new one.</p>
+  </div>
+  <div class="controls">
+    <button id="reseed" title="R">Reroll</button>
+    <button id="animate" aria-pressed="false" title="Space">Animate</button>
+    <button id="theme" title="T">Night</button>
+    <select id="res" aria-label="Grid size">
+      <option value="48">48 px</option><option value="64" selected>64 px</option><option value="80">80 px</option><option value="96">96 px</option>
+    </select>
+    <button id="sheet">Sheet PNG</button>
+  </div>
+</header>
+<main id="gallery"></main>
+
+<dialog id="dlg">
+  <div class="detail">
+    <canvas id="big"></canvas>
+    <div>
+      <h2 id="dname"></h2>
+      <p id="dmeta"></p>
+      <p>Pixel detail, vector form. Exported as SVG, each run of pixels becomes a rectangle, so it scales up with hard edges.</p>
+      <canvas id="zoom" style="width:55%"></canvas>
+      <div class="row">
+        <button id="dprev">◀</button><button id="dnext">▶</button>
+        <button id="dreroll">Reroll</button>
+        <button id="dpng">PNG</button><button id="dsvg">SVG</button>
+        <button id="dclose">Close</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
+import { KINDS, PALETTES, generate, drawGrid, toSVG } from './flora.js';
+
+const $ = (id) => document.getElementById(id);
+const state = { seed: Number(new URLSearchParams(location.search).get('seed')) || 1 + Math.floor(Math.random() * 99999),
+  n: 64, theme: 'paper', anim: false, t: 0, open: -1, seeds: {} };
+const seedOf = (i) => state.seeds[i] ?? state.seed + i * 17;
+const pal = () => PALETTES[state.theme];
+
+const tiles = KINDS.map((k, i) => {
+  const fig = document.createElement('figure'), cv = document.createElement('canvas'), cap = document.createElement('figcaption');
+  cap.textContent = `${String(i + 1).padStart(2, '0')} ${k.name}`;
+  fig.append(cv, cap); fig.onclick = () => openDetail(i);
+  $('gallery').append(fig);
+  return cv;
+});
+
+function render(cv, g) {
+  if (cv.width !== g.n) { cv.width = cv.height = g.n; }
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, g.n, g.n);
+  drawGrid(ctx, g, pal());
+}
+function renderAll() {
+  KINDS.forEach((k, i) => render(tiles[i], generate(k, seedOf(i), state.n, state.t)));
+  if (state.open >= 0) renderDetail();
+}
+function renderDetail() {
+  const i = state.open, k = KINDS[i], g = generate(k, seedOf(i), state.n, state.t);
+  render($('big'), g);
+  const z = 20, o = Math.floor(g.n / 2 - z / 2), zc = $('zoom');
+  zc.width = zc.height = z;
+  const ctx = zc.getContext('2d');
+  ctx.fillStyle = state.theme === 'paper' ? '#ebe9df' : '#121214'; ctx.fillRect(0, 0, z, z);
+  for (let y = 0; y < z; y++) for (let x = 0; x < z; x++) {
+    const c = g.get(o + x, o + y); if (c >= 0) { ctx.fillStyle = pal()[c]; ctx.fillRect(x, y, 1, 1); }
+  }
+  $('dname').textContent = `${String(i + 1).padStart(2, '0')} ${k.name}`;
+  $('dmeta').textContent = `Seed ${seedOf(i)} · ${g.n}×${g.n} grid · ${g.c.filter((c) => c >= 0).length} pixels`;
+}
+function openDetail(i) { state.open = i; renderDetail(); if (!$('dlg').open) $('dlg').showModal(); }
+$('dlg').addEventListener('close', () => { state.open = -1; });
+$('dclose').onclick = () => $('dlg').close();
+$('dprev').onclick = () => openDetail((state.open + KINDS.length - 1) % KINDS.length);
+$('dnext').onclick = () => openDetail((state.open + 1) % KINDS.length);
+$('dreroll').onclick = () => { state.seeds[state.open] = 1 + Math.floor(Math.random() * 99999); renderAll(); };
+
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const fileBase = () => `dither-flora-${KINDS[state.open].id}-${seedOf(state.open)}`;
+$('dsvg').onclick = () => {
+  const g = generate(KINDS[state.open], seedOf(state.open), state.n, state.t);
+  download(fileBase() + '.svg', new Blob([toSVG(g, pal())], { type: 'image/svg+xml' }));
+};
+$('dpng').onclick = () => {
+  const g = generate(KINDS[state.open], seedOf(state.open), state.n, state.t), s = 16, cv = document.createElement('canvas');
+  cv.width = cv.height = g.n * s; drawGrid(cv.getContext('2d'), g, pal(), s);
+  cv.toBlob((b) => download(fileBase() + '.png', b));
+};
+$('sheet').onclick = () => {
+  const cols = 6, s = 4, cell = state.n * s, pad = cell * 0.25, rows = Math.ceil(KINDS.length / cols);
+  const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+  cv.width = cols * (cell + pad) + pad; cv.height = rows * (cell + pad) + pad;
+  ctx.fillStyle = state.theme === 'paper' ? '#ebe9df' : '#121214'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = state.theme === 'paper' ? 'rgba(23,23,27,.25)' : 'rgba(235,233,223,.14)';
+  for (let y = 11; y < cv.height; y += 22) for (let x = 11; x < cv.width; x += 22) ctx.fillRect(x, y, 2, 2);
+  KINDS.forEach((k, i) => drawGrid(ctx, generate(k, seedOf(i), state.n, state.t), pal(), s,
+    pad + (i % cols) * (cell + pad), pad + Math.floor(i / cols) * (cell + pad)));
+  cv.toBlob((b) => download(`dither-flora-sheet-${state.seed}.png`, b));
+};
+
+function reroll() { state.seed = 1 + Math.floor(Math.random() * 99999); state.seeds = {}; history.replaceState(null, '', `?seed=${state.seed}`); renderAll(); }
+function toggleTheme() {
+  state.theme = state.theme === 'paper' ? 'night' : 'paper';
+  document.body.classList.toggle('night', state.theme === 'night');
+  $('theme').textContent = state.theme === 'paper' ? 'Night' : 'Paper';
+  renderAll();
+}
+function toggleAnim() { state.anim = !state.anim; $('animate').setAttribute('aria-pressed', state.anim); }
+$('reseed').onclick = reroll; $('theme').onclick = toggleTheme; $('animate').onclick = toggleAnim;
+$('res').onchange = (e) => { state.n = Number(e.target.value); renderAll(); };
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === 'r') reroll(); else if (e.key === 't') toggleTheme();
+  else if (e.key === ' ') { e.preventDefault(); toggleAnim(); }
+  else if (state.open >= 0 && e.key === 'ArrowRight') $('dnext').click();
+  else if (state.open >= 0 && e.key === 'ArrowLeft') $('dprev').click();
+});
+
+let last = 0;
+function loop(ts) {
+  if (state.anim && ts - last > 83) { state.t += 0.12; last = ts; renderAll(); }
+  requestAnimationFrame(loop);
+}
+history.replaceState(null, '', `?seed=${state.seed}`);
+renderAll(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
