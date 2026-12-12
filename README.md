@@ -17,6 +17,7 @@
 - [Adding a specimen](#adding-a-specimen)
 - [Exports](#exports)
 - [Contact sheets from the command line](#contact-sheets-from-the-command-line)
+- [Icons and share image](#icons-and-share-image)
 - [Project layout](#project-layout)
 - [Deploying to GitHub Pages](#deploying-to-github-pages)
 
@@ -172,13 +173,33 @@ node tools/sheet.mjs 84718 night > assets/sheet-night.svg
 
 The arguments are the seed and the theme. The images at the top of this README were made this way.
 
+## Icons and share image
+
+`tools/brand.mjs` draws the favicons and the link-preview image with the same engine. It encodes PNGs itself with `node:zlib`, so it needs no dependencies:
+
+```bash
+node tools/brand.mjs
+```
+
+| File | Use |
+| --- | --- |
+| `assets/icon.svg` | Favicon (the Flower specimen on a 32 grid, as vector rects) |
+| `assets/icon-32.png` | PNG favicon fallback |
+| `assets/icon-180.png` | Apple touch icon, on the paper background |
+| `assets/og.png` | 1200×630 share image: pixel-font title and nine specimens |
+
+![Share image](assets/og.png)
+
+`index.html` links them with `<link rel="icon">`, `<link rel="apple-touch-icon">`, and Open Graph and Twitter card tags. Social sites need absolute URLs, so `og:image`, `twitter:image`, `og:url` and the canonical link point to `https://saulofilho.github.io/flora/`. Change those four if the site moves.
+
 ## Project layout
 
 ```
 index.html        page: gallery, controls, detail dialog, exports
 flora.js          engine: palette, noise, Grid, paint and passes, KINDS, toSVG
 tools/sheet.mjs   Node script that writes an SVG contact sheet
-assets/           contact sheets used in this README
+tools/brand.mjs   Node script that writes the favicons and the share image
+assets/           contact sheets, favicons and the share image
 ```
 
 ## Deploying to GitHub Pages
