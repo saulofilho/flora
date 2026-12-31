@@ -11,6 +11,7 @@
 ## Contents
 
 - [Quick start](#quick-start)
+- [Install it](#install-it)
 - [Using the page](#using-the-page)
 - [The specimens](#the-specimens)
 - [How it works](#how-it-works)
@@ -32,6 +33,10 @@ python3 -m http.server 9013
 ```
 
 Then open <http://localhost:9013>.
+
+## Install it
+
+DITHER FLORA is an app: install it from the browser menu ("Install", or "Add to Home Screen" on a phone) and it opens in its own window, also without internet. `sw.js` lists the files it keeps; it is generated, and needs a rebuild when a file is added, renamed or removed.
 
 ## Using the page
 

@@ -1,0 +1,18 @@
+{
+  "id": "/flora/",
+  "name": "DITHER FLORA",
+  "short_name": "DITHER FLORA",
+  "description": "Pixel specimens grown from code: dithered blobs, stars, spirals and bursts drawn from fields, contour bands and ordered dither. Reroll, animate, export PNG and SVG.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ebe9df",
+  "theme_color": "#ebe9df",
+  "categories": ["graphics"],
+  "icons": [
+    { "src": "icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
